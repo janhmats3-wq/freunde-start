@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Download</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap');
+*{box-sizing:border-box}
+:root{--ink:#1d1f24;--creme:#fbf6e9;--gelb:#f6c02c;--grau:#5d5a52}
+body{margin:0;min-height:100vh;background:#4d4257 center 30%/cover no-repeat fixed;color:var(--ink);font:500 17px/1.5 Rubik,'Segoe UI',system-ui,sans-serif;display:flex;flex-direction:column;justify-content:space-between;gap:32px;padding:clamp(18px,4vw,48px)}
+#logo{width:min(460px,78vw);height:auto;display:block;min-height:1px}
+main{background:var(--creme);border:4px solid var(--ink);border-radius:18px;box-shadow:0 7px 0 #0005;max-width:980px;width:100%;padding:clamp(20px,3vw,34px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+h1{font-weight:800;font-size:clamp(26px,3.4vw,36px);line-height:1.1;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 18px;color:var(--grau)}
+button{font:800 21px/1 Rubik,'Segoe UI',system-ui,sans-serif;color:var(--ink);background:var(--gelb);border:4px solid var(--ink);border-radius:13px;padding:18px 28px;cursor:pointer;box-shadow:0 5px 0 var(--ink)}
+button:hover{background:#ffd04a}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{background:#e0d8c4;cursor:default}
+button:focus-visible{outline:4px solid #2a66c9;outline-offset:3px}
+.klein{font-size:16px;padding:12px 18px;background:var(--creme);border-width:3px;display:block;margin:18px 0 0;box-shadow:0 4px 0 var(--ink)}
+small{display:block;margin-top:16px;font-size:14px;color:var(--grau)}
+h2{font-size:17px;font-weight:800;margin:0 0 8px}
+ol{margin:0;padding-left:1.3em;color:var(--grau)}
+li{margin:0 0 8px}
+li b{color:var(--ink);font-weight:800}
+body.zu main{grid-template-columns:1fr;max-width:560px}
+body.zu ol,body.zu #hilfe,body.zu #logo,body.zu button,body.zu small{display:none}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body class="zu">
+<img id="logo" alt="">
+<main>
+  <section>
+    <h1 id="titel">Einen Moment</h1>
+    <p id="text">Die Seite wird geladen.</p>
+    <button id="los" type="button" disabled>Herunterladen</button>
+    <button id="kopie" class="klein" type="button">Link kopieren</button>
+    <small>Für Windows 10 und 11. Braucht rund 2 GB Platz.</small>
+  </section>
+  <section id="hilfe">
+    <h2>So geht es weiter</h2>
+    <ol>
+      <li>Meckert der Browser, klick auf <b>Behalten</b>. In Edge steckt das hinter den drei Punkten.</li>
+      <li>Doppelklick auf die Datei. Beim blauen Fenster erst <b>Weitere Informationen</b>, dann <b>Trotzdem ausführen</b>.</li>
+      <li>Klick im Programm auf <b>Link einfügen</b>. Der Link ist vom Herunterladen schon kopiert.</li>
+      <li>Fertig. Ab jetzt nimmst du das <b>Icon auf dem Desktop</b>. Updates kommen von allein.</li>
+    </ol>
+  </section>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const sag = (a, b) => { $('titel').textContent = a; $('text').textContent = b; };
+  // The key is only in the link behind the #. Browsers never send that part to the server.
+  const oeffnen = async (key, name) => {
+    const a = await fetch(name + '.bin', { cache: 'no-cache' });
+    if (!a.ok) throw new Error(name + ' ' + a.status);
+    const b = new Uint8Array(await a.arrayBuffer());
+    return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: new TextEncoder().encode(name) }, key, b.subarray(12));
+  };
+  const start = async () => {
+    const h = location.hash.slice(1);
+    if (!/^[\w-]{43}$/.test(h)) return sag('Der Link ist nicht vollständig', 'Bitte kopier ihn noch einmal ganz, bis zum letzten Zeichen.');
+    let key;
+    try {
+      const roh = Uint8Array.from(atob(h.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      key = await crypto.subtle.importKey('raw', roh, 'AES-GCM', false, ['decrypt']);
+      const [bild, logo] = await Promise.all([oeffnen(key, 'bild'), oeffnen(key, 'logo')]);
+      document.body.style.backgroundImage = `url(${URL.createObjectURL(new Blob([bild], { type: 'image/jpeg' }))})`;
+      $('logo').src = URL.createObjectURL(new Blob([logo], { type: 'image/png' }));
+      $('logo').alt = "That'll Hold";
+    } catch (e) {
+      return sag('Der Link passt nicht mehr', 'Frag bitte nach dem neuen.');
+    }
+    document.body.className = '';
+    document.title = "That'll Hold";
+    sag('Einmal laden, dann immer aktuell', 'Das kleine Startprogramm holt das Spiel, legt ein Icon auf deinen Desktop und hält es auf dem neuesten Stand. Beim Herunterladen wird dein Link gleich mit kopiert, den braucht das Programm einmal.');
+    const kopieren = async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(location.href); ok = true; } catch (e) {}
+      $('kopie').textContent = ok ? 'Link ist kopiert' : 'Kopier den Link oben aus der Adresszeile';
+    };
+    $('kopie').onclick = kopieren;
+    $('los').disabled = false;
+    $('los').onclick = () => {
+      const a = document.createElement('a');
+      a.href = 'ThatllHold.exe';
+      a.download = 'ThatllHold.exe';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      $('los').textContent = 'Nochmal herunterladen';
+      kopieren();
+    };
+  };
+  addEventListener('hashchange', () => location.reload());
+  start();
+}
+</script>
+</body>
+</html>
